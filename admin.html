@@ -53,12 +53,26 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
 <h1>تعديل شجرة عائلة الوداعي</h1>
 
 <div class="panel" id="login">
-  <p>صفحة خاصة للمشرفين. يُسمح بالحفظ فقط لمن يملك صلاحية الكتابة على المستودع في GitHub، والتحقق يتم في خوادم GitHub وليس في هذه الصفحة. الرمز يبقى في ذاكرة الصفحة فقط ولا يُحفظ في المتصفح، ويُمسح عند الإغلاق أو بعد 15 دقيقة بلا نشاط.</p>
+  <p>صفحة خاصة للمشرفين. الحفظ يتطلب رمز GitHub بصلاحية الكتابة على المستودع، والتحقق يتم في خوادم GitHub وليس في هذه الصفحة. يمكنك حفظ الرمز مشفراً على هذا الجهاز برقم سري من اختيارك، فتدخل به لاحقاً بدون إعادة لصق الرمز.</p>
   <label>المستودع<input type="text" id="repo" value="Smsjsrsh/wadaei-tree" dir="ltr" autocomplete="off"></label>
   <label>الفرع<input type="text" id="branch" value="main" dir="ltr" autocomplete="off"></label>
-  <label>رمز GitHub (Fine-grained token)<input type="password" id="tok" dir="ltr" autocomplete="off" spellcheck="false"></label>
-  <p>أنشئ الرمز من GitHub ← Settings ← Developer settings ← Fine-grained tokens. اختر هذا المستودع فقط، وصلاحية <b>Contents: Read and write</b> فقط، ومدة قصيرة.</p>
-  <button class="btn main" id="open">فتح الشجرة للتعديل</button>
+
+  <div id="vaultView" hidden>
+    <label>الرقم السري<input type="password" id="vpin" inputmode="numeric" autocomplete="off"></label>
+    <button class="btn main" id="vopen">فتح بالرقم السري</button>
+    <button class="btn" id="vreset">نسيت الرقم / استخدام رمز جديد (مسح المحفوظ)</button>
+  </div>
+
+  <div id="tokView">
+    <label>رمز GitHub (Fine-grained token)<input type="password" id="tok" dir="ltr" autocomplete="off" spellcheck="false"></label>
+    <p>أنشئ الرمز من GitHub ← Settings ← Developer settings ← Fine-grained tokens. اختر هذا المستودع فقط، وصلاحية <b>Contents: Read and write</b> فقط، ومدة قصيرة.</p>
+    <label class="chk"><input type="checkbox" id="remember"> احفظ الرمز مشفراً على هذا الجهاز برقم سري من اختياري</label>
+    <div id="pinSet" hidden>
+      <label>أنشئ رقماً سرياً (6 أرقام على الأقل)<input type="password" id="npin" inputmode="numeric" autocomplete="off"></label>
+      <label>أعد كتابة الرقم السري<input type="password" id="npin2" inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <button class="btn main" id="open">فتح الشجرة للتعديل</button>
+  </div>
   <div class="msg" id="lm"></div>
 </div>
 
@@ -71,7 +85,7 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
 </div>
 
 <div class="bar" id="bar" hidden><div class="in">
-  <label class="tk" id="tkw" hidden>انتهت الجلسة. أعد إدخال الرمز للحفظ<input type="password" id="tok2" dir="ltr" autocomplete="off" spellcheck="false"></label>
+  <label class="tk" id="tkw" hidden><span id="tkl">انتهت الجلسة. أعد إدخال الرمز للحفظ</span><input type="password" id="tok2" dir="ltr" autocomplete="off" spellcheck="false"></label>
   <button class="btn" id="undo" disabled>تراجع</button>
   <button class="btn" id="drop" disabled>تجاهل التعديلات</button>
   <button class="btn main" id="save" disabled>حفظ ونشر</button>
@@ -134,28 +148,73 @@ function err(e){
 /* ---------- جلسة ---------- */
 function touch(){clearTimeout(idleT);if(token)idleT=setTimeout(expire,IDLE_MS)}
 function expire(){token=null;$("tok").value="";$("tok2").value="";
-  if(B.length){$("tkw").hidden=false;$("em").className="msg err";$("em").textContent="انتهت الجلسة لعدم النشاط. تعديلاتك ما زالت هنا، أعد إدخال الرمز لتتمكن من الحفظ."}
+  if(B.length){askAuth("انتهت الجلسة لعدم النشاط. تعديلاتك ما زالت هنا.")}
   else lock()}
-function lock(){$("ed").hidden=true;$("bar").hidden=true;$("login").hidden=false}
+function askAuth(m){$("tkw").hidden=false;$("tkl").textContent=vget()?"أدخل الرقم السري لتتمكن من الحفظ":"أدخل الرمز لتتمكن من الحفظ";$("tok2").inputMode=vget()?"numeric":"text";
+  $("em").className="msg err";$("em").textContent=m}
+function lock(){$("ed").hidden=true;$("bar").hidden=true;$("login").hidden=false;showLoginMode()}
 ["click","keydown","input","touchstart"].forEach(ev=>document.addEventListener(ev,touch,{passive:true}));
 window.addEventListener("beforeunload",e=>{if(B.length&&dirty()){e.preventDefault();e.returnValue=""}});
 
+/* ---------- خزنة الرمز (اختيارية): الرمز مشفر بالرقم السري على هذا الجهاز ---------- */
+const VKEY="wadaei_vault_v1",VITER=300000,MAX_FAILS=5,PIN_MIN=6;
+const u8=h=>new Uint8Array(h.match(/../g).map(v=>parseInt(v,16))),hx=b=>Array.from(new Uint8Array(b)).map(v=>v.toString(16).padStart(2,"0")).join("");
+const vget=()=>{try{const v=JSON.parse(localStorage.getItem(VKEY)||"null");return v&&v.ct&&v.salt&&v.iv?v:null}catch(e){return null}};
+const vput=v=>{try{localStorage.setItem(VKEY,JSON.stringify(v));return true}catch(e){return false}};
+const vdel=()=>{try{localStorage.removeItem(VKEY)}catch(e){}};
+async function vkey(pin,salt){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode("wadaei-admin:"+pin),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:VITER,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function vseal(tk,pin){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},await vkey(pin,salt),new TextEncoder().encode(tk));
+  return vput({salt:hx(salt),iv:hx(iv),ct:hx(ct),repo,branch,fails:0})}
+// يرجع الرمز أو null عند الخطأ؛ بعد 5 محاولات خاطئة يُمسح المحفوظ نهائياً
+async function vopen(pin){const v=vget();if(!v)return{err:"لا يوجد رمز محفوظ."};
+  try{const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:u8(v.iv)},await vkey(pin,u8(v.salt)),u8(v.ct));
+    if(v.fails){v.fails=0;vput(v)}return{tk:new TextDecoder().decode(pt),repo:v.repo,branch:v.branch}}
+  catch(e){v.fails=(v.fails||0)+1;if(v.fails>=MAX_FAILS){vdel();return{err:"محاولات خاطئة كثيرة، تم مسح الرمز المحفوظ. أدخل رمزاً جديداً.",wiped:true}}
+    vput(v);return{err:"الرقم السري غير صحيح. المتبقي من المحاولات: "+(MAX_FAILS-v.fails)+"."}}}
+function showLoginMode(){const has=!!vget();$("vaultView").hidden=!has;$("tokView").hidden=has;
+  if(has){const v=vget();if(v.repo)$("repo").value=v.repo;if(v.branch)$("branch").value=v.branch}}
+$("remember").onchange=()=>{$("pinSet").hidden=!$("remember").checked};
+$("vreset").onclick=()=>{if(confirm("مسح الرمز المحفوظ من هذا الجهاز؟")){vdel();$("vpin").value="";$("lm").textContent="";showLoginMode()}};
+
 /* ---------- الدخول ---------- */
-$("open").onclick=async()=>{
-  if(busy)return;const lm=$("lm");lm.className="msg";lm.textContent="";
-  repo=$("repo").value.trim();branch=$("branch").value.trim()||"main";token=$("tok").value.trim();
-  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){lm.className="msg err";lm.textContent="اكتب المستودع بالشكل owner/name.";return}
-  if(!token){lm.className="msg err";lm.textContent="أدخل الرمز.";return}
-  busy=true;$("open").disabled=true;lm.textContent="جاري التحقق...";
+const lmErr=x=>{$("lm").className="msg err";$("lm").textContent=x};
+function readTarget(){repo=$("repo").value.trim();branch=$("branch").value.trim()||"main";
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){lmErr("اكتب المستودع بالشكل owner/name.");return false}return true}
+async function connect(){
+  const lm=$("lm");lm.className="msg";lm.textContent="جاري التحقق...";
   try{
     const r=await api("/repos/"+repo);
     if(!(r.permissions&&r.permissions.push))throw Object.assign(new Error("هذا الرمز لا يملك صلاحية الكتابة على المستودع، فلا يمكنه الحفظ."),{status:0});
     const f=await fetchFile();
     sha=f.sha;srcText=f.text;orig=clone(f.data);B=clone(f.data);undo=[];cur=0;Q="";$("q").value="";
-    $("tok").value="";$("login").hidden=true;$("ed").hidden=false;$("bar").hidden=false;$("tkw").hidden=true;
-    $("em").textContent="";touch();draw();
-  }catch(e){token=null;lm.className="msg err";lm.textContent=err(e)}
-  finally{busy=false;$("open").disabled=false}
+    $("tok").value="";$("vpin").value="";$("login").hidden=true;$("ed").hidden=false;$("bar").hidden=false;$("tkw").hidden=true;
+    $("em").textContent="";touch();draw();return true;
+  }catch(e){token=null;lmErr(err(e));return false}
+}
+$("open").onclick=async()=>{
+  if(busy)return;$("lm").textContent="";
+  if(!readTarget())return;
+  const tk=$("tok").value.trim(),rem=$("remember").checked,pin=$("npin").value;
+  if(!tk){lmErr("أدخل الرمز.");return}
+  if(rem){if(!(window.crypto&&crypto.subtle)){lmErr("هذا المتصفح لا يدعم التشفير، لا يمكن حفظ الرمز.");return}
+    if(pin.length<PIN_MIN){lmErr("الرقم السري "+PIN_MIN+" أرقام على الأقل.");return}
+    if(pin!==$("npin2").value){lmErr("الرقمان غير متطابقين.");return}}
+  busy=true;$("open").disabled=true;token=tk;
+  try{if(await connect()&&rem){
+      if(await vseal(tk,pin)){$("npin").value="";$("npin2").value="";$("remember").checked=false;$("pinSet").hidden=true}
+      else{$("em").className="msg err";$("em").textContent="تعذر حفظ الرمز على هذا الجهاز (التخزين غير متاح)."}}}
+  finally{busy=false;$("open").disabled=false;$("tok").value=""}
+};
+$("vopen").onclick=async()=>{
+  if(busy)return;$("lm").textContent="";if(!readTarget())return;
+  const pin=$("vpin").value;if(!pin){lmErr("أدخل الرقم السري.");return}
+  busy=true;$("vopen").disabled=true;
+  try{const r=await vopen(pin);
+    if(r.err){lmErr(r.err);$("vpin").value="";if(r.wiped)showLoginMode();return}
+    token=r.tk;await connect();showLoginMode()}
+  finally{busy=false;$("vopen").disabled=false}
 };
 
 /* ---------- عرض الشجرة ---------- */
@@ -223,9 +282,12 @@ function summary(){
   if(bl.length)s+=" "+bl.join("، ")+".";
   if(b<a*DROP_LIMIT)s+=" تنبيه: العدد انخفض أكثر من 10%، تأكد أنك لم تحذف فرعاً بالخطأ.";
   return s}
-$("save").onclick=()=>{
+$("save").onclick=async()=>{
   if(!dirty()||busy)return;
-  if(!token){token=$("tok2").value.trim();if(!token){$("em").className="msg err";$("em").textContent="أدخل الرمز أولاً.";$("tok2").focus();return}}
+  if(!token){
+    const x=$("tok2").value.trim();if(!x){askAuth("أدخل "+(vget()?"الرقم السري":"الرمز")+" أولاً.");$("tok2").focus();return}
+    if(vget()){const r=await vopen(x);$("tok2").value="";if(r.err){askAuth(r.err);return}token=r.tk}else{token=x;$("tok2").value=""}
+    $("tkw").hidden=true}
   $("cp").textContent=summary()+" سيُنشر مباشرة على الفرع "+branch+" ويمكن التراجع عنه من سجل GitHub.";
   $("cf").hidden=false};
 $("cn").onclick=()=>{$("cf").hidden=true};
@@ -243,8 +305,9 @@ $("cy").onclick=async()=>{
     sha=res.content.sha;srcText=next;orig=clone(B);undo=[];delArm=null;
     $("cf").hidden=true;em.className="msg ok";em.textContent="تم النشر بنجاح. الإجمالي الآن "+b+".";draw();
   }catch(e){$("cf").hidden=true;em.className="msg err";em.textContent=err(e);
-    if(e.status===401){token=null;$("tkw").hidden=false}}
+    if(e.status===401){token=null;askAuth("الرمز غير صالح. أدخله من جديد.")}}
   finally{busy=false;$("cy").disabled=false;draw()}};
+showLoginMode();
 </script>
 </body>
 </html>
