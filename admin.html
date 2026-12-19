@@ -68,8 +68,10 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
     <p>أنشئ الرمز من GitHub ← Settings ← Developer settings ← Fine-grained tokens. اختر هذا المستودع فقط، وصلاحية <b>Contents: Read and write</b> فقط، ومدة قصيرة.</p>
     <label class="chk"><input type="checkbox" id="remember"> احفظ الرمز مشفراً على هذا الجهاز برقم سري من اختياري</label>
     <div id="pinSet" hidden>
-      <label>أنشئ رقماً سرياً (6 أرقام على الأقل)<input type="password" id="npin" inputmode="numeric" autocomplete="off"></label>
-      <label>أعد كتابة الرقم السري<input type="password" id="npin2" inputmode="numeric" autocomplete="off"></label>
+      <label>أنشئ رقماً سرياً (6 أرقام على الأقل، والأفضل 8)<input type="text" id="npin" inputmode="numeric" autocomplete="off"></label>
+      <div class="rw"><button class="btn" id="gen" type="button">اقترح لي رقماً</button><button class="btn" id="hide" type="button">إخفاء الرقم</button></div>
+      <label id="np2w" hidden>أعد كتابة الرقم السري<input type="password" id="npin2" inputmode="numeric" autocomplete="off"></label>
+      <p id="pinNote">الرقم ظاهر أمامك لتتأكد منه. احفظه في مكان آمن، فلا يمكن استرجاعه.</p>
     </div>
     <button class="btn main" id="open">فتح الشجرة للتعديل</button>
   </div>
@@ -176,6 +178,9 @@ async function vopen(pin){const v=vget();if(!v)return{err:"لا يوجد رمز 
 function showLoginMode(){const has=!!vget();$("vaultView").hidden=!has;$("tokView").hidden=has;
   if(has){const v=vget();if(v.repo)$("repo").value=v.repo;if(v.branch)$("branch").value=v.branch}}
 $("remember").onchange=()=>{$("pinSet").hidden=!$("remember").checked};
+// رقم عشوائي من 8 أرقام بمولّد آمن، يظهر أمامك لتكتبه
+$("gen").onclick=()=>{const a=new Uint32Array(8);crypto.getRandomValues(a);$("npin").value=Array.from(a,x=>x%10).join("");$("npin").type="text";$("hide").textContent="إخفاء الرقم";$("np2w").hidden=true;$("npin2").value="";$("pinNote").textContent="هذا رقمك: اكتبه في مكان آمن قبل المتابعة، فلا يمكن استرجاعه."};
+$("hide").onclick=()=>{const h=$("npin").type==="text";$("npin").type=h?"password":"text";$("hide").textContent=h?"إظهار الرقم":"إخفاء الرقم";$("np2w").hidden=!h;$("npin2").value=""};
 $("vreset").onclick=()=>{if(confirm("مسح الرمز المحفوظ من هذا الجهاز؟")){vdel();$("vpin").value="";$("lm").textContent="";showLoginMode()}};
 
 /* ---------- الدخول ---------- */
@@ -200,10 +205,10 @@ $("open").onclick=async()=>{
   if(!tk){lmErr("أدخل الرمز.");return}
   if(rem){if(!(window.crypto&&crypto.subtle)){lmErr("هذا المتصفح لا يدعم التشفير، لا يمكن حفظ الرمز.");return}
     if(pin.length<PIN_MIN){lmErr("الرقم السري "+PIN_MIN+" أرقام على الأقل.");return}
-    if(pin!==$("npin2").value){lmErr("الرقمان غير متطابقين.");return}}
+    if($("npin").type==="password"&&pin!==$("npin2").value){lmErr("الرقمان غير متطابقين.");return}}
   busy=true;$("open").disabled=true;token=tk;
   try{if(await connect()&&rem){
-      if(await vseal(tk,pin)){$("npin").value="";$("npin2").value="";$("remember").checked=false;$("pinSet").hidden=true}
+      if(await vseal(tk,pin)){$("npin").value="";$("npin2").value="";$("npin").type="text";$("np2w").hidden=true;$("remember").checked=false;$("pinSet").hidden=true}
       else{$("em").className="msg err";$("em").textContent="تعذر حفظ الرمز على هذا الجهاز (التخزين غير متاح)."}}}
   finally{busy=false;$("open").disabled=false;$("tok").value=""}
 };
