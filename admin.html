@@ -36,6 +36,8 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
 .nm{font-weight:700;font-size:15px}.sp{font-size:13px;color:var(--mut)}.mt{font-size:12px;color:var(--mut);margin-top:2px}
 .dth{margin-top:5px;padding-top:5px;border-top:1px dashed var(--gb);font-size:13px;font-weight:700;color:var(--mut)}
 #hd{margin-bottom:12px}.hl{font-size:12px;color:var(--mut)}
+.kr{display:flex;gap:8px;align-items:center;margin-bottom:8px}.kr span{flex:1;font-size:14px}.kr select{flex:1;margin:0;padding:8px 4px}
+textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1.5px solid var(--line);border-radius:8px;background:var(--sf);color:var(--fg);font:inherit;font-size:15px;resize:vertical}
 .fld{margin-bottom:10px}.fld>span{display:block;font-size:13px;color:var(--mut)}.dt{display:flex;gap:6px}.dt select{margin-top:4px;padding:10px 4px;flex:1;min-width:0}
 select{display:block;width:100%;margin-top:4px;padding:10px;border:1.5px solid var(--line);border-radius:8px;background:var(--sf);color:var(--fg);font:inherit;font-size:15px}
 .act{display:none;gap:6px;margin-top:9px;flex-wrap:wrap}.card.open .act{display:flex}
@@ -101,13 +103,19 @@ select{display:block;width:100%;margin-top:4px;padding:10px;border:1.5px solid v
 <div class="md" id="md" hidden><div class="bx"><h3 id="mt"></h3>
   <label>الاسم<input type="text" id="in" autocomplete="off"></label>
   <label>الزوج أو الزوجة أو ملاحظة (اختياري)<input type="text" id="is" placeholder="مثال: زوجته: فلانة" autocomplete="off"></label>
-  <label id="wl">من أي زوجة؟ (لأبناء من تزوج أكثر من مرة)<select id="iw"><option value="">غير محدد</option><option value="الأولى">من الزوجة الأولى</option><option value="الثانية">من الزوجة الثانية</option></select></label>
+  <label id="wl">من أي زوجة؟ (لأبناء من تزوج أكثر من مرة)<select id="iw"><option value="">غير محدد</option><option value="الأولى">من الزوجة الأولى</option><option value="الثانية">من الزوجة الثانية</option><option value="الثالثة">من الزوجة الثالثة</option><option value="الرابعة">من الزوجة الرابعة</option></select></label>
   <div class="fld"><span>تاريخ الميلاد (ميلادي، اختياري)</span><div class="dt" id="dbd"></div></div>
   <div class="fld"><span>تاريخ الزواج (ميلادي، اختياري)</span><div class="dt" id="dmd"></div></div>
   <label class="chk"><input type="checkbox" id="ix"> متوفى</label>
   <div class="fld" id="ddl" hidden><span>تاريخ الوفاة (ميلادي، اختياري)</span><div class="dt" id="ddd"></div></div>
   <label class="chk" id="igl"><input type="checkbox" id="ig"> عنوان وليس فرداً (لا يُحسب، مثل «الزوجة الأولى»)</label>
   <div class="rw"><button class="btn main" id="ok">حفظ</button><button class="btn" id="no">إلغاء</button></div></div></div>
+
+<div class="md" id="wm" hidden><div class="bx"><h3 id="wt"></h3>
+  <label>أسماء الزوجات (اسم كل زوجة في سطر، حتى 4)<textarea id="wsT" rows="3" autocomplete="off"></textarea></label>
+  <p style="font-size:13px;color:var(--mut);margin:0 0 10px">اختر زوجة كل ابن، فتظهر كل زوجة مع أبنائها منفصلة. من تتركه «غير محدد» يبقى تحت الأب مباشرة.</p>
+  <div id="wkids"></div>
+  <div class="rw"><button class="btn main" id="wok">حفظ</button><button class="btn" id="wno">إلغاء</button></div></div></div>
 
 <div class="md" id="cf" hidden><div class="bx"><h3>تأكيد النشر</h3><p id="cp"></p>
   <div class="rw"><button class="btn main" id="cy">نشر الآن</button><button class="btn" id="cn">رجوع</button></div></div></div>
@@ -256,6 +264,7 @@ function node(n,arr,dep){
   add.onclick=e=>{e.stopPropagation();openM({m:"add",n})};
   eb.onclick=e=>{e.stopPropagation();openM({m:"edit",n})};
   a.appendChild(add);a.appendChild(eb);
+  if(!n.g&&n.k.length){const wb=el("button","","تقسيم الأبناء حسب الزوجات");wb.onclick=e=>{e.stopPropagation();openW(n)};a.appendChild(wb)}
   if(arr){
     const i=arr.indexOf(n);
     const up=el("button","","▲ أعلى"),dn=el("button","","▼ أسفل"),db=el("button","del","حذف");
@@ -306,6 +315,40 @@ function setDate(id,v){const s=$(id)._s;s.y.value="";s.m.value="";s.d.value="";s
 function getDate(id){const s=$(id)._s;if(!s.y.value)return s.raw||"";
   let r=s.y.value;if(s.m.value){r+="-"+s.m.value.padStart(2,"0");if(s.d.value)r+="-"+s.d.value.padStart(2,"0")}return r}
 ["dbd","dmd","ddd"].forEach(buildDate);
+
+/* ---------- تقسيم الأبناء حسب الزوجات (مثل فرع السيد خليل) ---------- */
+const ORD=["الأولى","الثانية","الثالثة","الرابعة"];
+const parseWH=k=>{if(!k.g)return null;const m=k.n.match(/^الزوجة (الأولى|الثانية|الثالثة|الرابعة)\s*(?::\s*(.*))?$/);return m?{i:ORD.indexOf(m[1]),name:(m[2]||"").trim()}:null};
+function namesFromS(s){s=s||"";let m=s.match(/^زوجتاه:\s*(.+)$/);
+  if(m)return m[1].split(/\s*،\s*و?/).map(x=>x.replace(/^و/,"").trim()).filter(Boolean).slice(0,4);
+  m=s.match(/^الزوجة الأولى:\s*(.+?)\s*،\s*والثانية:\s*(.+)$/);if(m)return[m[1].trim(),m[2].trim()];return[]}
+let wnode=null,wrows=[];
+function wcount(){const lines=$("wsT").value.split("\n").map(x=>x.trim());while(lines.length&&!lines[lines.length-1])lines.pop();
+  const used=wrows.reduce((a,r)=>Math.max(a,+r.sel>=0&&r.sel!==""?+r.sel+1:0),0);return{lines,cnt:Math.min(4,Math.max(2,lines.length,used))}}
+function renderW(){const{lines,cnt}=wcount(),box=$("wkids");box.innerHTML="";
+  wrows.forEach(r=>{const row=el("div","kr"),sp=el("span","",r.c.n),sel=document.createElement("select");
+    const o0=document.createElement("option");o0.value="";o0.textContent="غير محدد";sel.appendChild(o0);
+    for(let i=0;i<cnt;i++){const o=document.createElement("option");o.value=String(i);o.textContent="الزوجة "+ORD[i]+(lines[i]?": "+lines[i]:"");sel.appendChild(o)}
+    sel.value=r.sel;sel.onchange=()=>{r.sel=sel.value;renderW()};row.appendChild(sp);row.appendChild(sel);box.appendChild(row)})}
+function openW(n){wnode=n;wrows=[];const names=namesFromS(n.s).slice();
+  n.k.forEach(k=>{const h=parseWH(k);
+    if(h){if(h.name)names[h.i]=h.name;k.k.forEach(c=>wrows.push({c,sel:String(h.i)}))}
+    else if(!k.g)wrows.push({c:k,sel:""})});
+  const lines=[];for(let i=0;i<names.length;i++)lines.push(names[i]||"");
+  $("wt").textContent="تقسيم أبناء "+n.n+" حسب الزوجات";$("wsT").value=lines.join("\n");renderW();$("wm").hidden=false}
+$("wsT").oninput=renderW;
+$("wno").onclick=()=>{$("wm").hidden=true};
+$("wok").onclick=()=>{
+  const{lines,cnt}=wcount();if(lines.some(x=>x.length>80))return;
+  snap();const n=wnode,oldH={};
+  n.k.forEach(k=>{const h=parseWH(k);if(h)oldH[h.i]=k});
+  const others=n.k.filter(k=>k.g&&!parseWH(k)),un=[],groups=[];for(let i=0;i<cnt;i++)groups.push([]);
+  wrows.forEach(r=>{if(r.sel!==""){delete r.c.w;groups[+r.sel].push(r.c)}else un.push(r.c)});
+  const heads=[];
+  groups.forEach((ks,i)=>{if(!ks.length)return;
+    const nm="الزوجة "+ORD[i]+(lines[i]?": "+lines[i]:""),h=oldH[i]||{n:nm,s:"",k:[],g:1};h.n=nm;h.k=ks;heads.push(h)});
+  n.k=heads.concat(un,others);
+  $("wm").hidden=true;draw()};
 
 let ed=null;
 function snap(){undo.push(JSON.stringify({b:B,h:HD}));if(undo.length>MAX_UNDO)undo.shift()}
