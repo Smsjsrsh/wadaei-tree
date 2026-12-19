@@ -36,6 +36,7 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
 .nm{font-weight:700;font-size:15px}.sp{font-size:13px;color:var(--mut)}.mt{font-size:12px;color:var(--mut);margin-top:2px}
 .dth{margin-top:5px;padding-top:5px;border-top:1px dashed var(--gb);font-size:13px;font-weight:700;color:var(--mut)}
 #hd{margin-bottom:12px}.hl{font-size:12px;color:var(--mut)}
+.fld{margin-bottom:10px}.fld>span{display:block;font-size:13px;color:var(--mut)}.dt{display:flex;gap:6px}.dt select{margin-top:4px;padding:10px 4px;flex:1;min-width:0}
 select{display:block;width:100%;margin-top:4px;padding:10px;border:1.5px solid var(--line);border-radius:8px;background:var(--sf);color:var(--fg);font:inherit;font-size:15px}
 .act{display:none;gap:6px;margin-top:9px;flex-wrap:wrap}.card.open .act{display:flex}
 .act button{padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--sf);color:var(--fg);font-size:13px;cursor:pointer}
@@ -101,10 +102,10 @@ select{display:block;width:100%;margin-top:4px;padding:10px;border:1.5px solid v
   <label>الاسم<input type="text" id="in" autocomplete="off"></label>
   <label>الزوج أو الزوجة أو ملاحظة (اختياري)<input type="text" id="is" placeholder="مثال: زوجته: فلانة" autocomplete="off"></label>
   <label id="wl">من أي زوجة؟ (لأبناء من تزوج أكثر من مرة)<select id="iw"><option value="">غير محدد</option><option value="الأولى">من الزوجة الأولى</option><option value="الثانية">من الزوجة الثانية</option></select></label>
-  <label>تاريخ الميلاد (اختياري)<input type="text" id="ibd" placeholder="مثال: 1985 أو 1985/3/12" autocomplete="off"></label>
-  <label>تاريخ الزواج (اختياري)<input type="text" id="imd" placeholder="مثال: 2010" autocomplete="off"></label>
+  <div class="fld"><span>تاريخ الميلاد (ميلادي، اختياري)</span><div class="dt" id="dbd"></div></div>
+  <div class="fld"><span>تاريخ الزواج (ميلادي، اختياري)</span><div class="dt" id="dmd"></div></div>
   <label class="chk"><input type="checkbox" id="ix"> متوفى</label>
-  <label id="ddl" hidden>تاريخ الوفاة (اختياري)<input type="text" id="idd" placeholder="مثال: 1445/3/2 هـ" autocomplete="off"></label>
+  <div class="fld" id="ddl" hidden><span>تاريخ الوفاة (ميلادي، اختياري)</span><div class="dt" id="ddd"></div></div>
   <label class="chk" id="igl"><input type="checkbox" id="ig"> عنوان وليس فرداً (لا يُحسب، مثل «الزوجة الأولى»)</label>
   <div class="rw"><button class="btn main" id="ok">حفظ</button><button class="btn" id="no">إلغاء</button></div></div></div>
 
@@ -125,7 +126,8 @@ const nz=s=>(s||"").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآ]
 const me=n=>nz(n.n+" "+n.s).includes(Q),has=n=>me(n)||n.k.some(has),hc=n=>(me(n)?1:0)+n.k.reduce((a,k)=>a+hc(k),0);
 const dirty=()=>JSON.stringify(B)!==JSON.stringify(orig)||JSON.stringify(HD)!==JSON.stringify(origHD);
 const HDEF={n:"السيد رضي هلال الوداعي",s:"زوجته: مريم عبدالهادي المرهون"};
-const meta=n=>[n.w?"من الزوجة "+n.w:"",n.bd?"الميلاد: "+n.bd:"",n.md?"الزواج: "+n.md:""].filter(Boolean).join(" · "),dth=n=>n.x?"متوفى"+(n.dd?" بتاريخ "+n.dd:""):"";
+const MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"],ad=s=>String(s).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632),fd=s=>{const m=ad(s||"").trim().match(/^(\d{4})(?:[-\/](\d{1,2}))?(?:[-\/](\d{1,2}))?$/);if(!m)return s||"";const mo=+m[2],d=+m[3];return(mo&&mo>=1&&mo<=12?(d?d+" ":"")+MN[mo-1]+" ":"")+m[1]};
+const meta=n=>[n.w?"من الزوجة "+n.w:"",n.bd?"الميلاد: "+fd(n.bd):"",n.md?"الزواج: "+fd(n.md):""].filter(Boolean).join(" · "),dth=n=>n.x?"متوفى"+(n.dd?" بتاريخ "+fd(n.dd):""):"";
 
 /* ---------- GitHub ---------- */
 function api(path,opt){
@@ -279,19 +281,45 @@ function draw(){
 $("q").oninput=e=>{Q=nz(e.target.value.trim());draw()};
 
 /* ---------- تعديل ---------- */
+/* ---------- التواريخ: قوائم منسدلة بالتاريخ الميلادي ---------- */
+const YMAX=new Date().getFullYear(),YMIN=1700;
+function buildDate(id){const c=$(id);c.innerHTML="";
+  const d=el("select"),m=el("select"),y=el("select");
+  d.setAttribute("aria-label","اليوم");m.setAttribute("aria-label","الشهر");y.setAttribute("aria-label","السنة");
+  const opt=(s,v,x)=>{const o=document.createElement("option");o.value=v;o.textContent=x;s.appendChild(o)};
+  opt(d,"","اليوم");opt(m,"","الشهر");opt(y,"","السنة");
+  for(let i=YMAX;i>=YMIN;i--)opt(y,String(i),String(i));
+  MN.forEach((n,i)=>opt(m,String(i+1),n));
+  const sync=()=>{
+    m.disabled=!y.value;if(!y.value)m.value="";
+    const dim=new Date(+y.value||2000,+m.value||1,0).getDate(),keep=d.value;
+    d.length=1;for(let i=1;i<=dim;i++)opt(d,String(i),String(i));
+    d.value=keep&&+keep<=dim?keep:"";d.disabled=!m.value;if(!m.value)d.value="";
+    c._s.raw=y.value?"":c._s.raw};
+  c._s={d,m,y,raw:"",sync};y.onchange=sync;m.onchange=sync;d.onchange=sync;
+  c.appendChild(d);c.appendChild(m);c.appendChild(y);sync()}
+function setDate(id,v){const s=$(id)._s;s.y.value="";s.m.value="";s.d.value="";s.raw="";
+  const m=ad(v||"").trim().match(/^(\d{4})(?:[-\/](\d{1,2}))?(?:[-\/](\d{1,2}))?$/);
+  if(m&&+m[1]>=YMIN&&+m[1]<=YMAX){s.y.value=m[1];s.sync();if(m[2]&&+m[2]>=1&&+m[2]<=12){s.m.value=String(+m[2]);s.sync();if(m[3]&&+m[3]>=1&&+m[3]<=s.d.options.length-1){s.d.value=String(+m[3])}}}
+  else if(v){s.raw=v;s.sync();s.raw=v}else s.sync()}
+// يرجع "YYYY" أو "YYYY-MM" أو "YYYY-MM-DD"؛ وإن كانت القيمة القديمة غير قابلة للقراءة ولم تُختر قيمة جديدة تبقى كما هي
+function getDate(id){const s=$(id)._s;if(!s.y.value)return s.raw||"";
+  let r=s.y.value;if(s.m.value){r+="-"+s.m.value.padStart(2,"0");if(s.d.value)r+="-"+s.d.value.padStart(2,"0")}return r}
+["dbd","dmd","ddd"].forEach(buildDate);
+
 let ed=null;
 function snap(){undo.push(JSON.stringify({b:B,h:HD}));if(undo.length>MAX_UNDO)undo.shift()}
 function openM(o){ed=o;
   $("mt").textContent=o.m==="add"?"إضافة إلى "+o.n.n:"تعديل "+o.n.n;
   const x=o.m==="edit"?o.n:{};
-  $("in").value=x.n||"";$("is").value=x.s||"";$("ig").checked=!!x.g;$("iw").value=x.w||"";$("ibd").value=x.bd||"";$("imd").value=x.md||"";$("ix").checked=!!x.x;$("idd").value=x.dd||"";
+  $("in").value=x.n||"";$("is").value=x.s||"";$("ig").checked=!!x.g;$("iw").value=x.w||"";setDate("dbd",x.bd);setDate("dmd",x.md);$("ix").checked=!!x.x;setDate("ddd",x.dd);
   $("ddl").hidden=!$("ix").checked;$("wl").hidden=!!o.head;$("igl").hidden=!!o.head;
   $("md").hidden=false;$("in").focus()}
 $("ix").onchange=()=>{$("ddl").hidden=!$("ix").checked};
 $("no").onclick=()=>{$("md").hidden=true};
 $("ok").onclick=()=>{
   const v=$("in").value.trim();if(!v){$("in").focus();return}
-  const bd=$("ibd").value.trim(),mdv=$("imd").value.trim(),dd=$("idd").value.trim();
+  const bd=getDate("dbd"),mdv=getDate("dmd"),dd=getDate("ddd");
   if(v.length>120||$("is").value.length>300||bd.length>40||mdv.length>40||dd.length>40){$("in").focus();return}
   snap();
   const o={n:v,s:$("is").value.trim(),k:[]};if($("ig").checked&&!ed.head)o.g=1;
