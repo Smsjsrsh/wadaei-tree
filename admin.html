@@ -87,6 +87,7 @@ select{display:block;width:100%;margin-top:4px;padding:10px;border:1.5px solid v
 <div id="ed" hidden>
   <div id="hd"></div>
   <div class="st" id="st"></div>
+  <div class="mt" id="nt" style="margin:-4px 0 12px"></div>
   <input type="search" id="q" placeholder="بحث عن اسم في الشجرة" aria-label="بحث عن اسم في الشجرة" autocomplete="off">
   <div class="tabs" id="tabs"></div>
   <div id="tree"></div>
@@ -129,7 +130,8 @@ let HD=null,origHD=null,headFound=false,token=null,repo="",branch="main",file="i
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined&&x!=="")e.textContent=x;return e};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const cnt=n=>(n.g||/^الزوجة /.test(n.n)?0:1)+n.k.reduce((a,k)=>a+cnt(k),0);
-const total=d=>d.reduce((a,b)=>a+cnt(b.r),0);
+const ucnt=n=>n.dup?0:(n.g||/^الزوجة /.test(n.n)?0:1)+n.k.reduce((a,k)=>a+ucnt(k),0),hasDup=n=>!!n.dup||n.k.some(hasDup);
+const total=d=>d.reduce((a,b)=>a+ucnt(b.r),0);
 const nz=s=>(s||"").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/\s+/g," ").toLowerCase();
 const me=n=>nz(n.n+" "+n.s).includes(Q),has=n=>me(n)||n.k.some(has),hc=n=>(me(n)?1:0)+n.k.reduce((a,k)=>a+hc(k),0);
 const dirty=()=>JSON.stringify(B)!==JSON.stringify(orig)||JSON.stringify(HD)!==JSON.stringify(origHD);
@@ -247,7 +249,8 @@ $("vopen").onclick=async()=>{
 /* ---------- عرض الشجرة ---------- */
 function stats(){const s=$("st");s.innerHTML="";
   B.forEach(b=>{const d=el("div");d.appendChild(el("b","",cnt(b.r)));d.appendChild(document.createTextNode(b.s));s.appendChild(d)});
-  const d=el("div","tot");d.appendChild(el("b","",total(B)));d.appendChild(document.createTextNode("المجموع الكلي"));s.appendChild(d)}
+  const d=el("div","tot");d.appendChild(el("b","",total(B)));d.appendChild(document.createTextNode("المجموع الكلي"));s.appendChild(d);
+  $("nt").textContent=B.some(b=>hasDup(b.r))?"المجموع الكلي لا يكرر من ورد في أكثر من فرع (مثل أبناء بنات السيد خليل من أزواج في فرع آخر).":""}
 function tabs(){const t=$("tabs");t.innerHTML="";
   B.forEach((b,i)=>{const x=el("button",i===cur?"on":"",Q?b.s+" ("+hc(b.r)+")":b.s);x.onclick=()=>{cur=i;draw()};t.appendChild(x)})}
 const nameEl=n=>el("div","nm",n.n);
@@ -259,7 +262,7 @@ function headCard(){const h=$("hd");h.innerHTML="";const c=el("div","card d0");c
 function node(n,arr,dep){
   if(Q&&!has(n))return null;
   const w=el("div","nd"),c=el("div","card d"+Math.min(dep,3)+(Q&&me(n)?" hit":""));
-  c.appendChild(nameEl(n));if(n.s)c.appendChild(el("div","sp",n.s));if(meta(n))c.appendChild(el("div","mt",meta(n)));if(n.x)c.appendChild(dthEl(n));
+  c.appendChild(nameEl(n));if(n.s)c.appendChild(el("div","sp",n.s));if(meta(n))c.appendChild(el("div","mt",meta(n)));if(n.dup)c.appendChild(el("div","mt","مذكور أيضاً في فرع "+n.dup));if(n.x)c.appendChild(dthEl(n));
   const a=el("div","act"),add=el("button","add","إضافة ابن أو ابنة"),eb=el("button","","تعديل");
   add.onclick=e=>{e.stopPropagation();openM({m:"add",n})};
   eb.onclick=e=>{e.stopPropagation();openM({m:"edit",n})};
