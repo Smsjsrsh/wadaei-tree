@@ -33,7 +33,10 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
 .card{border:1.5px solid;border-radius:12px;padding:9px 12px;cursor:pointer}
 .card.hit{outline:3px solid var(--pb);outline-offset:1px}
 .d0{background:var(--p);border-color:var(--pb)}.d1{background:var(--t);border-color:var(--tb)}.d2{background:var(--a);border-color:var(--ab)}.d3{background:var(--g);border-color:var(--gb)}
-.nm{font-weight:700;font-size:15px}.sp{font-size:13px;color:var(--mut)}
+.nm{font-weight:700;font-size:15px}.sp{font-size:13px;color:var(--mut)}.mt{font-size:12px;color:var(--mut);margin-top:2px}
+.bdg{display:inline-block;margin-right:8px;padding:0 8px;border-radius:999px;border:1px solid var(--gb);font-size:11px;font-weight:400;color:var(--mut);vertical-align:middle}
+#hd{margin-bottom:12px}.hl{font-size:12px;color:var(--mut)}
+select{display:block;width:100%;margin-top:4px;padding:10px;border:1.5px solid var(--line);border-radius:8px;background:var(--sf);color:var(--fg);font:inherit;font-size:15px}
 .act{display:none;gap:6px;margin-top:9px;flex-wrap:wrap}.card.open .act{display:flex}
 .act button{padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--sf);color:var(--fg);font-size:13px;cursor:pointer}
 .act .add{background:var(--btn);color:var(--bf);border-color:var(--btn)}.act .del{color:var(--err)}
@@ -79,6 +82,7 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
 </div>
 
 <div id="ed" hidden>
+  <div id="hd"></div>
   <div class="st" id="st"></div>
   <input type="search" id="q" placeholder="بحث عن اسم في الشجرة" aria-label="بحث عن اسم في الشجرة" autocomplete="off">
   <div class="tabs" id="tabs"></div>
@@ -96,7 +100,12 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
 <div class="md" id="md" hidden><div class="bx"><h3 id="mt"></h3>
   <label>الاسم<input type="text" id="in" autocomplete="off"></label>
   <label>الزوج أو الزوجة أو ملاحظة (اختياري)<input type="text" id="is" placeholder="مثال: زوجته: فلانة" autocomplete="off"></label>
-  <label class="chk"><input type="checkbox" id="ig"> عنوان وليس فرداً (لا يُحسب، مثل «الزوجة الأولى»)</label>
+  <label id="wl">من أي زوجة؟ (لأبناء من تزوج أكثر من مرة)<select id="iw"><option value="">غير محدد</option><option value="الأولى">من الزوجة الأولى</option><option value="الثانية">من الزوجة الثانية</option></select></label>
+  <label>تاريخ الميلاد (اختياري)<input type="text" id="ibd" placeholder="مثال: 1985 أو 1985/3/12" autocomplete="off"></label>
+  <label>تاريخ الزواج (اختياري)<input type="text" id="imd" placeholder="مثال: 2010" autocomplete="off"></label>
+  <label class="chk"><input type="checkbox" id="ix"> متوفى</label>
+  <label id="ddl" hidden>تاريخ الوفاة (اختياري)<input type="text" id="idd" placeholder="مثال: 1445/3/2 هـ" autocomplete="off"></label>
+  <label class="chk" id="igl"><input type="checkbox" id="ig"> عنوان وليس فرداً (لا يُحسب، مثل «الزوجة الأولى»)</label>
   <div class="rw"><button class="btn main" id="ok">حفظ</button><button class="btn" id="no">إلغاء</button></div></div></div>
 
 <div class="md" id="cf" hidden><div class="bx"><h3>تأكيد النشر</h3><p id="cp"></p>
@@ -106,7 +115,7 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
 "use strict";
 const $=i=>document.getElementById(i);
 const IDLE_MS=15*60*1000,MAX_UNDO=50,DROP_LIMIT=0.9;
-let token=null,repo="",branch="main",file="index.html",sha="",srcText="",orig=null,B=[],cur=0,Q="",undo=[],delArm=null,idleT=null,busy=false;
+let HD=null,origHD=null,headFound=false,token=null,repo="",branch="main",file="index.html",sha="",srcText="",orig=null,B=[],cur=0,Q="",undo=[],delArm=null,idleT=null,busy=false;
 
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined&&x!=="")e.textContent=x;return e};
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -114,7 +123,9 @@ const cnt=n=>(n.g||/^الزوجة /.test(n.n)?0:1)+n.k.reduce((a,k)=>a+cnt(k),0)
 const total=d=>d.reduce((a,b)=>a+cnt(b.r),0);
 const nz=s=>(s||"").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/\s+/g," ").toLowerCase();
 const me=n=>nz(n.n+" "+n.s).includes(Q),has=n=>me(n)||n.k.some(has),hc=n=>(me(n)?1:0)+n.k.reduce((a,k)=>a+hc(k),0);
-const dirty=()=>JSON.stringify(B)!==JSON.stringify(orig);
+const dirty=()=>JSON.stringify(B)!==JSON.stringify(orig)||JSON.stringify(HD)!==JSON.stringify(origHD);
+const HDEF={n:"السيد رضي هلال الوداعي",s:"زوجته: مريم عبدالهادي المرهون"};
+const meta=n=>[n.w?"من الزوجة "+n.w:"",n.bd?"الميلاد: "+n.bd:"",n.md?"الزواج: "+n.md:"",n.x&&n.dd?"الوفاة: "+n.dd:""].filter(Boolean).join(" · ");
 
 /* ---------- GitHub ---------- */
 function api(path,opt){
@@ -130,14 +141,15 @@ function api(path,opt){
 }
 const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,"")),c=>c.charCodeAt(0)));
 const b64e=s=>{const u=new TextEncoder().encode(s);let x="";for(let i=0;i<u.length;i+=0x8000)x+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(x)};
-const DATA_RE=/^const DATA=(\[.*\]);$/m;
+const DATA_RE=/^const DATA=(\[.*\]);$/m,HEAD_RE=/^const HEAD=(\{.*\}|null);$/m;
 
 async function fetchFile(){
   const f=await api("/repos/"+repo+"/contents/"+file+"?ref="+encodeURIComponent(branch));
   if(f.encoding!=="base64"||!f.content)throw new Error("تعذر قراءة الملف (حجم أو صيغة غير متوقعة).");
   const text=b64d(f.content),m=text.match(DATA_RE);
   if(!m)throw new Error("لم أجد بيانات الشجرة في الملف. لن يتم تعديل أي شيء.");
-  return{sha:f.sha,text,data:JSON.parse(m[1])};
+  const hm=text.match(HEAD_RE);
+  return{sha:f.sha,text,data:JSON.parse(m[1]),head:hm?(JSON.parse(hm[1])||clone(HDEF)):clone(HDEF),headFound:!!hm};
 }
 function err(e){
   if(e.status===401)return"الرمز غير صحيح أو منتهي.";
@@ -193,7 +205,7 @@ async function connect(){
     const r=await api("/repos/"+repo);
     if(!(r.permissions&&r.permissions.push))throw Object.assign(new Error("هذا الرمز لا يملك صلاحية الكتابة على المستودع، فلا يمكنه الحفظ."),{status:0});
     const f=await fetchFile();
-    sha=f.sha;srcText=f.text;orig=clone(f.data);B=clone(f.data);undo=[];cur=0;Q="";$("q").value="";
+    sha=f.sha;srcText=f.text;orig=clone(f.data);B=clone(f.data);origHD=clone(f.head);HD=clone(f.head);headFound=f.headFound;undo=[];cur=0;Q="";$("q").value="";
     $("tok").value="";$("vpin").value="";$("login").hidden=true;$("ed").hidden=false;$("bar").hidden=false;$("tkw").hidden=true;
     $("em").textContent="";touch();draw();return true;
   }catch(e){token=null;lmErr(err(e));return false}
@@ -228,10 +240,15 @@ function stats(){const s=$("st");s.innerHTML="";
   const d=el("div","tot");d.appendChild(el("b","",total(B)));d.appendChild(document.createTextNode("المجموع الكلي"));s.appendChild(d)}
 function tabs(){const t=$("tabs");t.innerHTML="";
   B.forEach((b,i)=>{const x=el("button",i===cur?"on":"",Q?b.s+" ("+hc(b.r)+")":b.s);x.onclick=()=>{cur=i;draw()};t.appendChild(x)})}
+const nameEl=n=>{const e=el("div","nm",n.n);if(n.x)e.appendChild(el("span","bdg","متوفى"));return e};
+function headCard(){const h=$("hd");h.innerHTML="";const c=el("div","card d0");c.appendChild(el("div","hl","الجد الأكبر"));c.appendChild(nameEl(HD));if(HD.s)c.appendChild(el("div","sp",HD.s));if(meta(HD))c.appendChild(el("div","mt",meta(HD)));
+  c.appendChild(el("div","mt","ويتفرع منهم "+B.length+" فروع: "+B.map(b=>b.s).join("، ")));
+  if(headFound){const a=el("div","act"),eb=el("button","","تعديل الجد والجدة");eb.onclick=e=>{e.stopPropagation();openM({m:"edit",n:HD,head:true})};a.appendChild(eb);c.appendChild(a);c.onclick=()=>c.classList.toggle("open")}
+  h.appendChild(c)}
 function node(n,arr,dep){
   if(Q&&!has(n))return null;
   const w=el("div","nd"),c=el("div","card d"+Math.min(dep,3)+(Q&&me(n)?" hit":""));
-  c.appendChild(el("div","nm",n.n));if(n.s)c.appendChild(el("div","sp",n.s));
+  c.appendChild(nameEl(n));if(n.s)c.appendChild(el("div","sp",n.s));if(meta(n))c.appendChild(el("div","mt",meta(n)));
   const a=el("div","act"),add=el("button","add","إضافة ابن أو ابنة"),eb=el("button","","تعديل");
   add.onclick=e=>{e.stopPropagation();openM({m:"add",n})};
   eb.onclick=e=>{e.stopPropagation();openM({m:"edit",n})};
@@ -252,7 +269,7 @@ function node(n,arr,dep){
   if(n.k.length){const k=el("div","kids");n.k.forEach(x=>{const y=node(x,n.k,dep+1);if(y)k.appendChild(y)});if(k.childNodes.length)w.appendChild(k)}
   return w}
 function draw(){
-  stats();tabs();const t=$("tree");t.innerHTML="";
+  stats();headCard();tabs();const t=$("tree");t.innerHTML="";
   const r=node(B[cur].r,null,0);
   if(r)t.appendChild(r);else t.appendChild(el("div","emp","لا توجد نتائج في هذا الفرع. تحقق من الفروع الأخرى في التبويبات."));
   const d=dirty();$("save").disabled=!d||busy;$("drop").disabled=!d;$("undo").disabled=!undo.length;
@@ -262,22 +279,27 @@ $("q").oninput=e=>{Q=nz(e.target.value.trim());draw()};
 
 /* ---------- تعديل ---------- */
 let ed=null;
-function snap(){undo.push(JSON.stringify(B));if(undo.length>MAX_UNDO)undo.shift()}
+function snap(){undo.push(JSON.stringify({b:B,h:HD}));if(undo.length>MAX_UNDO)undo.shift()}
 function openM(o){ed=o;
   $("mt").textContent=o.m==="add"?"إضافة إلى "+o.n.n:"تعديل "+o.n.n;
-  $("in").value=o.m==="edit"?o.n.n:"";$("is").value=o.m==="edit"?o.n.s:"";$("ig").checked=o.m==="edit"&&!!o.n.g;
+  const x=o.m==="edit"?o.n:{};
+  $("in").value=x.n||"";$("is").value=x.s||"";$("ig").checked=!!x.g;$("iw").value=x.w||"";$("ibd").value=x.bd||"";$("imd").value=x.md||"";$("ix").checked=!!x.x;$("idd").value=x.dd||"";
+  $("ddl").hidden=!$("ix").checked;$("wl").hidden=!!o.head;$("igl").hidden=!!o.head;
   $("md").hidden=false;$("in").focus()}
+$("ix").onchange=()=>{$("ddl").hidden=!$("ix").checked};
 $("no").onclick=()=>{$("md").hidden=true};
 $("ok").onclick=()=>{
   const v=$("in").value.trim();if(!v){$("in").focus();return}
-  if(v.length>120||$("is").value.length>300){$("in").focus();return}
+  const bd=$("ibd").value.trim(),mdv=$("imd").value.trim(),dd=$("idd").value.trim();
+  if(v.length>120||$("is").value.length>300||bd.length>40||mdv.length>40||dd.length>40){$("in").focus();return}
   snap();
-  const o={n:v,s:$("is").value.trim(),k:[]};if($("ig").checked)o.g=1;
+  const o={n:v,s:$("is").value.trim(),k:[]};if($("ig").checked&&!ed.head)o.g=1;
+  const w=$("iw").value;if(w&&!ed.head)o.w=w;if(bd)o.bd=bd;if(mdv)o.md=mdv;if($("ix").checked){o.x=1;if(dd)o.dd=dd}
   if(ed.m==="add")ed.n.k.push(o);
-  else{ed.n.n=o.n;ed.n.s=o.s;if(o.g)ed.n.g=1;else delete ed.n.g}
+  else{const t=ed.n,k=t.k;["w","bd","md","x","dd","g"].forEach(f=>delete t[f]);Object.assign(t,o);if(k)t.k=k;else delete t.k}
   $("md").hidden=true;draw()};
-$("undo").onclick=()=>{if(!undo.length)return;B=JSON.parse(undo.pop());if(cur>=B.length)cur=0;draw()};
-$("drop").onclick=()=>{if(!dirty())return;if(confirm("تجاهل كل التعديلات غير المحفوظة؟")){B=clone(orig);undo=[];cur=0;draw()}};
+$("undo").onclick=()=>{if(!undo.length)return;const s=JSON.parse(undo.pop());B=s.b;HD=s.h;if(cur>=B.length)cur=0;draw()};
+$("drop").onclick=()=>{if(!dirty())return;if(confirm("تجاهل كل التعديلات غير المحفوظة؟")){B=clone(orig);HD=clone(origHD);undo=[];cur=0;draw()}};
 
 /* ---------- الحفظ ---------- */
 function summary(){
@@ -285,6 +307,7 @@ function summary(){
   const bl=B.map((x,i)=>{const o=orig[i];return o&&cnt(o.r)!==cnt(x.r)?x.s+": "+cnt(o.r)+" ← "+cnt(x.r):null}).filter(Boolean);
   let s="عدد الأفراد: "+a+" ← "+b+(b<a?" (نقص "+(a-b)+")":b>a?" (زيادة "+(b-a)+")":"")+".";
   if(bl.length)s+=" "+bl.join("، ")+".";
+  if(JSON.stringify(HD)!==JSON.stringify(origHD))s+=" تعديل بيانات الجد الأكبر.";
   if(b<a*DROP_LIMIT)s+=" تنبيه: العدد انخفض أكثر من 10%، تأكد أنك لم تحذف فرعاً بالخطأ.";
   return s}
 $("save").onclick=async()=>{
@@ -301,13 +324,13 @@ $("cy").onclick=async()=>{
   try{
     const f=await fetchFile();
     if(f.sha!==sha)throw Object.assign(new Error("تغيّر الملف على GitHub منذ فتحته."),{status:409});
-    const data=JSON.stringify(B).replace(/</g,"\\u003c"),next=srcText.replace(DATA_RE,()=>"const DATA="+data+";");
+    const data=JSON.stringify(B).replace(/</g,"\\u003c"),next=srcText.replace(DATA_RE,()=>"const DATA="+data+";").replace(HEAD_RE,()=>"const HEAD="+JSON.stringify(HD).replace(/</g,"\\u003c")+";");
     if(next===srcText)throw new Error("لا يوجد تغيير للنشر.");
     JSON.parse(data);
     const a=total(orig),b=total(B);
     const res=await api("/repos/"+repo+"/contents/"+file,{method:"PUT",body:{
       message:"تحديث الشجرة من صفحة التعديل (الأفراد "+a+" ← "+b+")",content:b64e(next),sha:sha,branch:branch}});
-    sha=res.content.sha;srcText=next;orig=clone(B);undo=[];delArm=null;
+    sha=res.content.sha;srcText=next;orig=clone(B);origHD=clone(HD);undo=[];delArm=null;
     $("cf").hidden=true;em.className="msg ok";em.textContent="تم النشر بنجاح. الإجمالي الآن "+b+".";draw();
   }catch(e){$("cf").hidden=true;em.className="msg err";em.textContent=err(e);
     if(e.status===401){token=null;askAuth("الرمز غير صالح. أدخله من جديد.")}}
