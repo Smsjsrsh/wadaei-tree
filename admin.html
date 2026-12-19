@@ -34,7 +34,7 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
 .card.hit{outline:3px solid var(--pb);outline-offset:1px}
 .d0{background:var(--p);border-color:var(--pb)}.d1{background:var(--t);border-color:var(--tb)}.d2{background:var(--a);border-color:var(--ab)}.d3{background:var(--g);border-color:var(--gb)}
 .nm{font-weight:700;font-size:15px}.sp{font-size:13px;color:var(--mut)}.mt{font-size:12px;color:var(--mut);margin-top:2px}
-.bdg{display:inline-block;margin-right:8px;padding:0 8px;border-radius:999px;border:1px solid var(--gb);font-size:11px;font-weight:400;color:var(--mut);vertical-align:middle}
+.dth{margin-top:5px;padding-top:5px;border-top:1px dashed var(--gb);font-size:13px;font-weight:700;color:var(--mut)}
 #hd{margin-bottom:12px}.hl{font-size:12px;color:var(--mut)}
 select{display:block;width:100%;margin-top:4px;padding:10px;border:1.5px solid var(--line);border-radius:8px;background:var(--sf);color:var(--fg);font:inherit;font-size:15px}
 .act{display:none;gap:6px;margin-top:9px;flex-wrap:wrap}.card.open .act{display:flex}
@@ -125,7 +125,7 @@ const nz=s=>(s||"").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآ]
 const me=n=>nz(n.n+" "+n.s).includes(Q),has=n=>me(n)||n.k.some(has),hc=n=>(me(n)?1:0)+n.k.reduce((a,k)=>a+hc(k),0);
 const dirty=()=>JSON.stringify(B)!==JSON.stringify(orig)||JSON.stringify(HD)!==JSON.stringify(origHD);
 const HDEF={n:"السيد رضي هلال الوداعي",s:"زوجته: مريم عبدالهادي المرهون"};
-const meta=n=>[n.w?"من الزوجة "+n.w:"",n.bd?"الميلاد: "+n.bd:"",n.md?"الزواج: "+n.md:"",n.x&&n.dd?"الوفاة: "+n.dd:""].filter(Boolean).join(" · ");
+const meta=n=>[n.w?"من الزوجة "+n.w:"",n.bd?"الميلاد: "+n.bd:"",n.md?"الزواج: "+n.md:""].filter(Boolean).join(" · "),dth=n=>n.x?"متوفى"+(n.dd?" بتاريخ "+n.dd:""):"";
 
 /* ---------- GitHub ---------- */
 function api(path,opt){
@@ -240,15 +240,16 @@ function stats(){const s=$("st");s.innerHTML="";
   const d=el("div","tot");d.appendChild(el("b","",total(B)));d.appendChild(document.createTextNode("المجموع الكلي"));s.appendChild(d)}
 function tabs(){const t=$("tabs");t.innerHTML="";
   B.forEach((b,i)=>{const x=el("button",i===cur?"on":"",Q?b.s+" ("+hc(b.r)+")":b.s);x.onclick=()=>{cur=i;draw()};t.appendChild(x)})}
-const nameEl=n=>{const e=el("div","nm",n.n);if(n.x)e.appendChild(el("span","bdg","متوفى"));return e};
-function headCard(){const h=$("hd");h.innerHTML="";const c=el("div","card d0");c.appendChild(el("div","hl","الجد الأكبر"));c.appendChild(nameEl(HD));if(HD.s)c.appendChild(el("div","sp",HD.s));if(meta(HD))c.appendChild(el("div","mt",meta(HD)));
+const nameEl=n=>el("div","nm",n.n);
+const dthEl=n=>n.x?el("div","dth",dth(n)):document.createComment("");
+function headCard(){const h=$("hd");h.innerHTML="";const c=el("div","card d0");c.appendChild(el("div","hl","الجد الأكبر"));c.appendChild(nameEl(HD));if(HD.s)c.appendChild(el("div","sp",HD.s));if(meta(HD))c.appendChild(el("div","mt",meta(HD)));if(HD.x)c.appendChild(dthEl(HD));
   c.appendChild(el("div","mt","ويتفرع منهم "+B.length+" فروع: "+B.map(b=>b.s).join("، ")));
   if(headFound){const a=el("div","act"),eb=el("button","","تعديل الجد والجدة");eb.onclick=e=>{e.stopPropagation();openM({m:"edit",n:HD,head:true})};a.appendChild(eb);c.appendChild(a);c.onclick=()=>c.classList.toggle("open")}
   h.appendChild(c)}
 function node(n,arr,dep){
   if(Q&&!has(n))return null;
   const w=el("div","nd"),c=el("div","card d"+Math.min(dep,3)+(Q&&me(n)?" hit":""));
-  c.appendChild(nameEl(n));if(n.s)c.appendChild(el("div","sp",n.s));if(meta(n))c.appendChild(el("div","mt",meta(n)));
+  c.appendChild(nameEl(n));if(n.s)c.appendChild(el("div","sp",n.s));if(meta(n))c.appendChild(el("div","mt",meta(n)));if(n.x)c.appendChild(dthEl(n));
   const a=el("div","act"),add=el("button","add","إضافة ابن أو ابنة"),eb=el("button","","تعديل");
   add.onclick=e=>{e.stopPropagation();openM({m:"add",n})};
   eb.onclick=e=>{e.stopPropagation();openM({m:"edit",n})};
